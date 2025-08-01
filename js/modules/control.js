@@ -1,0 +1,264 @@
+import domElements from "./domElements.js";
+import {getTotalPrice, updatePageInfo} from "./calculations.js";
+import {renderGoods, renderTotalPrice} from "./render.js";
+import {statePages} from "./variables.js";
+import {
+  PRODUCTS_LIST, URL,
+  PRODUCTS_PAGE,
+  PRODUCTS_TOTAL_PRICE,
+} from "./variables.js";
+import {fetchRequest} from "./serverRequest.js";
+import {createRow} from "./createElements.js";
+import showModal from "./createModal.js";
+
+
+const toBase64 = file => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.addEventListener('loadend', () => {
+    resolve(reader.result);
+  });
+  reader.addEventListener('error', err => {
+    reject(err);
+  });
+
+  reader.readAsDataURL(file);
+});
+
+const pageNavigationControl = () => {
+  domElements.cmsPrevButton.addEventListener("click", () => {
+    if (statePages.currentPage > 1) {
+      statePages.currentPage--;
+      fetchRequest(URL + PRODUCTS_LIST +
+        PRODUCTS_PAGE + statePages.currentPage, {
+        method: 'get',
+        callback: renderGoods,
+      });
+    }
+  });
+
+  domElements.cmsNextButton.addEventListener("click", () => {
+    if (statePages.currentPage * statePages.itemsPerPages <
+        statePages.totalCount) {
+      statePages.currentPage++;
+      fetchRequest(URL + PRODUCTS_LIST + PRODUCTS_PAGE +
+        statePages.currentPage, {
+        method: 'get',
+        callback: renderGoods,
+      });
+    }
+  });
+};
+
+const checkboxToggle = (modalCheckbox, modalDiscountText,
+    formAddProduct, modalTotalCost) => {
+  modalCheckbox.addEventListener('click', e => {
+    const target = e.target;
+
+    if (target.checked) {
+      modalDiscountText.disabled = false;
+    } else {
+      modalDiscountText.value = '';
+      modalDiscountText.disabled = true;
+    }
+
+    modalTotalCost.textContent = `
+      ${getTotalPrice(
+      formAddProduct.count.value,
+      formAddProduct.price.value,
+      formAddProduct.discount.value)} руб.
+    `;
+  });
+};
+
+// const addProductPage = (err, item) => {
+//   if (err) {
+//     domElements.modalErrorWrapper.classList.add('is-visible');
+//     if (item) {
+//       domElements.modalErrorText.innerHTML = item;
+//     }
+//     return;
+//   }
+
+//   if (statePages.currentPage === statePages.totalPages &&
+//     statePages.totalCount % +domElements.cmsLimitProductsPage.textContent) {
+//     domElements.cmsTableBody
+//         .insertAdjacentElement('beforeend', createRow(item));
+//   }
+//   if (statePages.currentPage === statePages.totalPages &&
+//     !statePages.totalCount % +domElements.cmsLimitProductsPage.textContent) {
+//     domElements.cmsTableBody.innerHTML = '';
+//     domElements.cmsTableBody
+//         .insertAdjacentElement('beforeend', createRow(item));
+//   }
+
+//   httpRequest(URL + PRODUCTS_TOTAL_PRICE, {
+//     method: 'get',
+//     callback: renderTotalPrice,
+//   });
+
+//   httpRequest(URL + PRODUCTS_LIST, {
+//     method: 'get',
+//     callback: updatePageInfo,
+//   });
+
+//   domElements.formAddProduct.reset();
+//   domElements.modalTotalCost.textContent = '0 руб.';
+//   domElements.modalDiscountText.disabled = true;
+// };
+
+const addProduct = (formAddProduct, modalDiscountText,
+    modalTotalCost, modalAddImageInput, overlay) => {
+  formAddProduct.addEventListener('submit', async e => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const dataObject = Object.fromEntries(formData);
+
+    if (modalDiscountText.disabled) {
+      dataObject.discount = false;
+    }
+
+    if (modalAddImageInput.files[0]?.size < 1048576) {
+      dataObject.image = await toBase64(dataObject.image);
+    }
+
+    fetchRequest(URL + PRODUCTS_LIST, {
+      method: 'post',
+      callback: (err, item) => {
+        if (err) {
+          domElements.modalErrorWrapper.classList.add('is-visible');
+          if (item) {
+            domElements.modalErrorText.innerHTML = item;
+          }
+          return;
+        }
+
+        if (statePages.currentPage === statePages.totalPages &&
+          statePages.totalCount %
+            +domElements.cmsLimitProductsPage.textContent) {
+          domElements.cmsTableBody
+              .insertAdjacentElement('beforeend', createRow(item));
+        }
+        if (statePages.currentPage === statePages.totalPages &&
+          !statePages.totalCount %
+            +domElements.cmsLimitProductsPage.textContent) {
+          domElements.cmsTableBody.innerHTML = '';
+          domElements.cmsTableBody
+              .insertAdjacentElement('beforeend', createRow(item));
+        }
+
+        fetchRequest(URL + PRODUCTS_TOTAL_PRICE, {
+          method: 'get',
+          callback: renderTotalPrice,
+        });
+
+        fetchRequest(URL + PRODUCTS_LIST, {
+          method: 'get',
+          callback: updatePageInfo,
+        });
+
+        formAddProduct.reset();
+        overlay.querySelector('.modal__description-file').
+            style.display = 'none';
+        modalTotalCost.textContent = '0 руб.';
+        modalDiscountText.disabled = true;
+        overlay.remove();
+      },
+      body: dataObject,
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+  });
+};
+
+const showChangePrice = (formAddProduct, modalTotalCost) => {
+  formAddProduct.addEventListener('change', e => {
+    const target = e.target;
+
+    if (formAddProduct.price === target ||
+      formAddProduct.count === target ||
+      formAddProduct.discount === target) {
+      modalTotalCost.textContent = `
+        ${getTotalPrice(
+      formAddProduct.count.value,
+      formAddProduct.price.value,
+      formAddProduct.discount.value)} руб.
+      `;
+    }
+  });
+};
+
+const modalControl = () => {
+  const openModal = async ({target}) => {
+    if (target.classList.contains('js-cms-btn-add-product')) {
+      const {
+        formAddProduct,
+        modalCheckbox,
+        modalDiscountText,
+        modalTotalCost,
+        modalAddImageInput,
+        overlay,
+      } = await showModal();
+      addProduct(formAddProduct, modalDiscountText,
+          modalTotalCost, modalAddImageInput, overlay);
+      checkboxToggle(modalCheckbox, modalDiscountText,
+          formAddProduct, modalTotalCost);
+      showChangePrice(formAddProduct, modalTotalCost);
+    }
+
+    if (target.closest('.js-cms-create-product')) {
+      const productId =
+        target.closest('.cms-table__body-row').dataset.productId;
+      const {
+        formAddProduct,
+        modalCheckbox,
+        modalDiscountText,
+        modalTotalCost,
+      } = await fetchRequest(URL + PRODUCTS_LIST + productId, {
+        method: 'get',
+        callback: showModal,
+      });
+      checkboxToggle(modalCheckbox, modalDiscountText,
+          formAddProduct, modalTotalCost);
+      showChangePrice(formAddProduct, modalTotalCost);
+    }
+  };
+  domElements.cmsWrapper.addEventListener('click', openModal);
+};
+
+const deleteProduct = () => {
+  domElements.cmsTableBody.addEventListener('click', e => {
+    const target = e.target;
+    if (target.closest('.js-cms-delete-product')) {
+      const objectId = +target.closest('.cms-table__body-row')
+          .dataset.productId;
+      target.closest('.cms-table__body-row').remove();
+      data.cloneUserArray = data.cloneUserArray
+          .filter(item => +item.id !== objectId);
+      renderGoods(data.cloneUserArray);
+    }
+  });
+};
+
+const listenPictureButtons = (row) => {
+  row.querySelector('.js-cms-create-picture')
+      .addEventListener('click', (e) => {
+        const target = e.target;
+        const left = (window.screen.width - 600) / 2;
+        const top = (window.screen.height - 600) / 2;
+        window.open(target.closest('.cms-table__body-row')
+            .dataset.pic, "picture"
+        , `width=600,height=600,left=${left},top=${top}`);
+      });
+};
+
+export default {
+  // checkboxToggle,
+  modalControl,
+  // addProduct,
+  // showChangePrice,
+  deleteProduct,
+  listenPictureButtons,
+  pageNavigationControl,
+  // closeModalErrorControl,
+};

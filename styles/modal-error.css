@@ -1,0 +1,55 @@
+.modal-error-wrapper {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease-in-out;
+}
+
+.modal-error-wrapper.is-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.modal-error {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 33px 0;
+  background-color: var(--white-lilac);
+  flex-basis: 350px;
+  margin: 0 auto;
+  padding: 109px 0 96px 0;
+  box-shadow: 0 0 6px 0 rgba(0, 0, 0, 0.25);
+}
+
+.modal-error__close {
+  position: absolute;
+  top: 26px;
+  right: 29px;
+  background-color: transparent;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+}
+
+.modal-error__image {
+  background-image: url('../images/error-cross.svg');
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center;
+  width: 90px;
+  height: 90px;
+}
+
+.modal-error__text {
+  font-size: 18px;
+  font-weight: 700;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+
